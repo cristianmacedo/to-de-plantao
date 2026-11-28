@@ -1,6 +1,12 @@
 {
   "rules": [
-    {"date": "2026-11-25", "start": "19:00", "end": "07:00", "before": 120, "after": 240}
+    {
+      "date": "2026-11-25",
+      "start": "19:00",
+      "end": "07:00",
+      "before": 120,
+      "after": 240
+    }
   ],
   "adjustments": [],
   "events": [],

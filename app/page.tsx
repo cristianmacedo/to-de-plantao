@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { Availability, Routine } from "./availability";
-import { loadRules, saveRules } from "../lib/settings";
+import { loadLeaves, loadRules, saveLeaves, saveRules } from "../lib/settings";
 import {
   CalendarDays,
   Sun,
@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import {
   dailyRoutine,
-  empty,
   presets,
   endAfter,
   matchingPreset,
@@ -32,10 +31,15 @@ import {
   shiftsForDay,
   evaluate,
   overlaps,
+} from "../lib/calendar";
+
+import {
+  empty,
   type Agenda,
   type Event as CalEvent,
   type Shift,
-} from "../lib/calendar";
+} from "../lib/calendar.types";
+
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const monthName = (d: string) => pretty(d, { month: "long", year: "numeric" });
 function monthGrid(d: string) {
@@ -68,33 +72,58 @@ const labelDate = (s: Shift) =>
   "–" +
   hour(s.end);
 const dayIcons = { open: Sun, partial: Sunrise, busy: Moon };
-const dayNames = { open: "Sem plantão", partial: "Pós-plantão", busy: "Plantão" };
+const dayNames = {
+  open: "Sem plantão",
+  partial: "Pós-plantão",
+  busy: "Plantão",
+};
 function monthDay(db: Agenda, day: string, turns: Shift[]) {
   const onDay = shiftsForDay(db, day, turns);
-  const active = onDay.filter(s => !db.leaves.includes(s.key));
-  const entry = active.find(s => s.date === day);
-  const exit = active.find(s => s.date < day);
+  const active = onDay.filter((s) => !db.leaves.includes(s.key));
+  const entry = active.find((s) => s.date === day);
+  const exit = active.find((s) => s.date < day);
   const onLeave = onDay.length > 0 && active.length === 0;
   const state = entry ? "busy" : exit ? "partial" : "open";
-  const name = onLeave ? "Folga" : state === "open" ? "Descanso" : dayNames[state];
-  const clock = (m:number) => hour(m).replace(/^0/,"").replace(":00","h");
+  const name = onLeave
+    ? "Folga"
+    : state === "open"
+      ? "Descanso"
+      : dayNames[state];
+  const clock = (m: number) => hour(m).replace(/^0/, "").replace(":00", "h");
   let label = name;
-  if (entry) label = (entry.key.startsWith("extra-") ? "Extra " : "Entra ") + clock(entry.start);
+  if (entry)
+    label =
+      (entry.key.startsWith("extra-") ? "Extra " : "Entra ") +
+      clock(entry.start);
   else if (exit) label = "Sai " + clock(exit.end);
-  return {state, name, label};
+  return { state, name, label };
 }
 export default function Page() {
-  return <><header><div className="bar"><Brand /></div></header><Planner /></>;
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <Brand />
+        </div>
+      </header>
+      <Planner />
+    </>
+  );
 }
 function Planner() {
   const [now, setNow] = useState(0);
   useEffect(() => {
     const update = () => {
-      const clock = new Intl.DateTimeFormat("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
-      setNow(minute(today()+"T"+clock));
+      const clock = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "America/Sao_Paulo",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date());
+      setNow(minute(today() + "T" + clock));
     };
     update();
-    const timer = setInterval(update,30000);
+    const timer = setInterval(update, 30000);
     return () => clearInterval(timer);
   }, []);
   const [db, setDb] = useState<Agenda | null>(null);
@@ -106,10 +135,16 @@ function Planner() {
     [selectedShift, pick] = useState<Shift>();
   useEffect(() => {
     try {
-      setDb({ ...empty, rules: loadRules(localStorage) });
+      setDb({
+        ...empty,
+        rules: loadRules(localStorage),
+        leaves: loadLeaves(localStorage),
+      });
     } catch {
       setDb(empty);
-      error("O armazenamento local está indisponível. Você pode usar a escala nesta aba.");
+      error(
+        "O armazenamento local está indisponível. Você pode usar a escala nesta aba.",
+      );
     }
   }, []);
   async function save(next: Agenda) {
@@ -118,13 +153,21 @@ function Planner() {
       try {
         saveRules(localStorage, next.rules);
       } catch {
-        error("A escala vale nesta aba. O navegador não conseguiu guardar as configurações.");
+        error(
+          "A escala vale nesta aba. O navegador não conseguiu guardar as configurações.",
+        );
       }
     }
+    saveLeaves(localStorage, next.leaves);
     setDb(next);
     open("");
   }
-  if (!db) return <main className="wrap"><p>Carregando calendário…</p></main>;
+  if (!db)
+    return (
+      <main className="wrap">
+        <p>Carregando calendário…</p>
+      </main>
+    );
   const dates = monthGrid(day),
     turns = shifts(db, addDays(dates[0], -1), dates.at(-1)!),
     a = minute(day),
@@ -142,7 +185,7 @@ function Planner() {
   }
   function toggleLeave(shift: Shift) {
     const leaves = db.leaves.includes(shift.key)
-      ? db.leaves.filter(key => key !== shift.key)
+      ? db.leaves.filter((key) => key !== shift.key)
       : [...db.leaves, shift.key];
     void save({ ...db, leaves });
   }
@@ -162,7 +205,10 @@ function Planner() {
           <h1>
             Nosso calendário<span>.</span>
           </h1>
-          <p>Só a escala fica salva neste navegador. Ao recarregar, compromissos, folgas e trocas são descartados.</p>
+          <p>
+            Só a escala fica salva neste navegador. Ao recarregar, compromissos,
+            folgas e trocas são descartados.
+          </p>
         </div>
         <div className="actions">
           <button onClick={() => launch("rule")}>
@@ -188,7 +234,9 @@ function Planner() {
           <button onClick={() => launch("rule")}>Configurar escala</button>
         </section>
       )}
-      {db.rules.length>0 && now>0 && <Availability db={db} now={now} select={select}/>}
+      {db.rules.length > 0 && now > 0 && (
+        <Availability db={db} now={now} select={select} />
+      )}
       <div className="board">
         <section className="calendar card">
           <div className="calhead">
@@ -217,7 +265,7 @@ function Planner() {
             ))}
             {dates.map((d) => {
               const configured = db.rules.length > 0;
-              const {state,name,label} = monthDay(db,d,turns);
+              const { state, name, label } = monthDay(db, d, turns);
               const Icon = dayIcons[state];
               return (
                 <button
@@ -225,40 +273,58 @@ function Planner() {
                   aria-current={dateAt(now) === d ? "date" : undefined}
                   aria-pressed={day === d}
                   title={pretty(d, { dateStyle: "full" })}
-                  aria-label={[pretty(d,{dateStyle:"full"}),...(configured?[name,...(label===name?[]:[label])]:[])].join(", ")}
+                  aria-label={[
+                    pretty(d, { dateStyle: "full" }),
+                    ...(configured
+                      ? [name, ...(label === name ? [] : [label])]
+                      : []),
+                  ].join(", ")}
                   onClick={() => select(d)}
                   className={
-                    "cell " + (configured ? "day-"+state+" " : "") +
+                    "cell " +
+                    (configured ? "day-" + state + " " : "") +
                     (day === d ? "selected " : "") +
                     (d.slice(0, 7) !== day.slice(0, 7) ? "muted" : "")
                   }
                 >
                   <b>{Number(d.slice(-2))}</b>
-                  {configured && <>
-                    <Icon className="day-icon" size={18} aria-hidden="true"/>
-                    <span className="cell-title">{label}</span>
-                  </>}
+                  {configured && (
+                    <>
+                      <Icon className="day-icon" size={18} aria-hidden="true" />
+                      <span className="cell-title">{label}</span>
+                    </>
+                  )}
                 </button>
               );
             })}
           </div>
-          {db.rules.length>0 && <div className="legend month-key">
-            {(["busy","partial","open"] as const).map(state=>{
-              const Icon = dayIcons[state];
-              return <span key={state} className={"day-"+state}><Icon size={14} aria-hidden="true"/>{dayNames[state]}</span>;
-            })}
-          </div>}
+          {db.rules.length > 0 && (
+            <div className="legend month-key">
+              {(["busy", "partial", "open"] as const).map((state) => {
+                const Icon = dayIcons[state];
+                return (
+                  <span key={state} className={"day-" + state}>
+                    <Icon size={14} aria-hidden="true" />
+                    {dayNames[state]}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </section>
         <aside className="card detail">
-          {db.rules.length ? <span className={"day-state day-"+selectedState.state}><SelectedIcon size={16}/>{selectedState.name}</span> : <CalendarDays className="accent"/>}
+          {db.rules.length ? (
+            <span className={"day-state day-" + selectedState.state}>
+              <SelectedIcon size={16} />
+              {selectedState.name}
+            </span>
+          ) : (
+            <CalendarDays className="accent" />
+          )}
           <h2>{pretty(day, { day: "numeric", month: "long" })}</h2>
           <p className="weekday">{pretty(day, { weekday: "long" })}</p>
-          {db.rules.length>0 && <Routine parts={dailyRoutine(db,day)}/>}
-          {!db.rules.length && (
-            <p className="chip">
-              Escala a configurar
-            </p>
-          )}
+          {db.rules.length > 0 && <Routine parts={dailyRoutine(db, day)} />}
+          {!db.rules.length && <p className="chip">Escala a configurar</p>}
           {dayShifts.map((s) => (
             <div className="item" key={s.key}>
               <b>
@@ -274,9 +340,13 @@ function Planner() {
               >
                 Ajustar plantão
               </button>
-              {s.date === day && <button onClick={() => toggleLeave(s)}>
-                {db.leaves.includes(s.key) ? "Desmarcar folga" : "Marcar folga"}
-              </button>}
+              {s.date === day && (
+                <button onClick={() => toggleLeave(s)}>
+                  {db.leaves.includes(s.key)
+                    ? "Desmarcar folga"
+                    : "Marcar folga"}
+                </button>
+              )}
             </div>
           ))}
           {db.rules.length > 0 && (
@@ -347,12 +417,16 @@ function Editor({
     [...db.rules]
       .sort((a, b) => b.date.localeCompare(a.date))
       .find((r) => r.date <= day) ?? db.rules[0];
-  const [model, setModel] = useState(current ? matchingPreset(current)?.id ?? "custom" : "");
-  const preset = presets.find(p => p.id === model);
+  const [model, setModel] = useState(
+    current ? (matchingPreset(current)?.id ?? "custom") : "",
+  );
+  const preset = presets.find((p) => p.id === model);
   const [work, setWork] = useState(current?.work ?? 1);
   const [off, setOff] = useState(current?.off ?? 1);
   const [date, setDate] = useState(
-      shift?.date ?? event?.start.slice(0, 10) ?? (mode === "rule" && !current ? "" : day),
+      shift?.date ??
+        event?.start.slice(0, 10) ??
+        (mode === "rule" && !current ? "" : day),
     ),
     [last, setLast] = useState(
       event?.allDay
@@ -377,7 +451,7 @@ function Editor({
   );
   const ruleEnd = preset?.hours ? endAfter(start, preset.hours) : end;
   function chooseModel(id: string) {
-    const choice = presets.find(p => p.id === id);
+    const choice = presets.find((p) => p.id === id);
     if (preset?.hours) to(ruleEnd);
     if (choice) {
       setWork(choice.work);
@@ -423,7 +497,15 @@ function Editor({
         ...db,
         rules: [
           ...db.rules.filter((r) => r.date !== date),
-          { date, start, end: ruleEnd, before, after: Number(after), work, off },
+          {
+            date,
+            start,
+            end: ruleEnd,
+            before,
+            after: Number(after),
+            work,
+            off,
+          },
         ],
       });
       return;
@@ -460,12 +542,7 @@ function Editor({
         <span className="iconbox">
           {mode === "event" ? <NotebookPen /> : <Moon />}
         </span>
-        <button
-          type="button"
-          
-          onClick={close}
-          aria-label="Fechar"
-        >
+        <button type="button" onClick={close} aria-label="Fechar">
           <X size={18} />
         </button>
       </div>
@@ -505,19 +582,54 @@ function Editor({
             </label>
           </>
         )}
-        {mode === "rule" && <>
-          <label>Modelo de escala
-            <select required value={model} onChange={e => chooseModel(e.target.value)}>
-              <option value="" disabled>Selecione um modelo</option>
-              {presets.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-              <option value="custom">Personalizada</option>
-            </select>
-          </label>
-          {model === "custom" && <div className="fields">
-            <label>Dias de trabalho seguidos<input type="number" required min={1} max={365} value={work || ""} onChange={e => setWork(Number(e.target.value))}/></label>
-            <label>Dias de descanso seguidos<input type="number" required min={1} max={365} value={off || ""} onChange={e => setOff(Number(e.target.value))}/></label>
-          </div>}
-        </>}
+        {mode === "rule" && (
+          <>
+            <label>
+              Modelo de escala
+              <select
+                required
+                value={model}
+                onChange={(e) => chooseModel(e.target.value)}
+              >
+                <option value="" disabled>
+                  Selecione um modelo
+                </option>
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+                <option value="custom">Personalizada</option>
+              </select>
+            </label>
+            {model === "custom" && (
+              <div className="fields">
+                <label>
+                  Dias de trabalho seguidos
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={365}
+                    value={work || ""}
+                    onChange={(e) => setWork(Number(e.target.value))}
+                  />
+                </label>
+                <label>
+                  Dias de descanso seguidos
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={365}
+                    value={off || ""}
+                    onChange={(e) => setOff(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+            )}
+          </>
+        )}
         {mode === "rule" && (
           <p>
             {db.rules.length
@@ -578,7 +690,11 @@ function Editor({
             </label>
           </div>
         )}
-        {mode !== "event" && start && (mode === "rule" ? ruleEnd : end) <= start && <p>A saída é no dia seguinte.</p>}
+        {mode !== "event" &&
+          start &&
+          (mode === "rule" ? ruleEnd : end) <= start && (
+            <p>A saída é no dia seguinte.</p>
+          )}
         {mode === "rule" && (
           <div className="fields">
             <label>
@@ -636,26 +752,21 @@ function Editor({
           </section>
         )}
         {(msg || err) && <p role="alert">{msg || err}</p>}
-        <button className="primary" >
+        <button className="primary">
           {"Salvar " +
-              (mode === "rule"
-                ? "escala"
-                : mode === "event"
-                  ? "compromisso"
-                  : "plantão")}
+            (mode === "rule"
+              ? "escala"
+              : mode === "event"
+                ? "compromisso"
+                : "plantão")}
           <Check size={16} />
         </button>
         {event && (
           <button
             type="button"
-            
             className="link danger"
             onClick={() => {
-              if (
-                confirm(
-                  "Excluir este compromisso?",
-                )
-              )
+              if (confirm("Excluir este compromisso?"))
                 void save({
                   ...db,
                   events: db.events.filter((e) => e.id !== event.id),
