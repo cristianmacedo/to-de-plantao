@@ -175,11 +175,19 @@ export function Accounts({ brand, children }: Props) {
           })}
         </>
       )}
+      <footer className="wrap site-footer">
+        <p>Organize plantões e folgas, confira se um compromisso coincide com a escala e compartilhe sua agenda.</p>
+        <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>
+      </footer>
       {login && (
         <Modal title="Entrar na agenda" close={() => setLogin(false)}>
           <p>
             Salve seus planos, abra a agenda em outros aparelhos e convide
             alguém para participar. Seu primeiro acesso cria uma conta.
+          </p>
+          <p className="login-privacy">
+            Usamos seu nome, e-mail e foto do Google para identificar sua conta.{" "}
+            <a href="/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>
           </p>
           <button className="primary auth-action" onClick={signIn}>
             Continuar com Google

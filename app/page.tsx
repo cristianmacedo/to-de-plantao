@@ -57,9 +57,7 @@ function monthGrid(d: string) {
 function Brand() {
   return (
     <div className="brand">
-      <span className="mark">
-        <Moon size={21} />
-      </span>
+      <img className="mark" alt="" src="/marca.svg" width="38" height="38" />
       Tô de Plantão<span className="branddot">.</span>
     </div>
   );
