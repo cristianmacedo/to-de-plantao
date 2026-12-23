@@ -1,7 +1,16 @@
 # Tô de Plantão
 
-Simulador com modelos 12×36, 24×48, 24×72, 5×2, 6×1 e ciclos personalizados de dias de trabalho e descanso. No primeiro acesso, escolha **Configurar escala** e informe o primeiro plantão de um ciclo, os horários e os intervalos de preparo e descanso.
+Calendário de plantões e disponibilidade em horário de São Paulo. Visitantes guardam a escala e as folgas no navegador. Compromissos, extras e trocas são temporários. O login pelo Google permite manter a agenda completa na conta e compartilhar por convite.
 
-Somente as configurações da escala ficam no armazenamento local do navegador. Compromissos, folgas, extras e trocas são simulações em memória e expiram ao recarregar ou fechar a página. O cálculo acontece no aparelho. Ao abrir a versão atual, uma agenda local do protótipo anterior é substituída pelas configurações da escala.
+## Desenvolvimento
 
-Use Node.js 24. Execute `npm ci` e `npm run dev` para abrir a prévia. Execute `npm test` para verificar as regras de calendário e `npm run build` para gerar a versão de publicação. O projeto Vercel todeplantao dispensa variáveis de ambiente.
+Use Node.js 24, `npm ci`, `npm test`, `npm run dev` e `npm run build`. Sem as variáveis de .env.example o app abre como simulador local.
+
+## Ambiente conectado
+
+1. Aplique as migrações de supabase/migrations em ordem uma única vez num projeto Supabase dedicado. A migração inicial já foi aplicada ao projeto todeplantao.
+2. Em Authentication, configure a URL do site e permita os endereços exatos de desenvolvimento e prévia. Habilite o provedor Google com o ID e segredo de um cliente OAuth Web. O endereço de retorno do Google é https://<referência>.supabase.co/auth/v1/callback. Mantenha o segredo apenas no Supabase.
+3. Use a URL e chave publicável do projeto em .env.local ou nas variáveis do ambiente de hospedagem. Recompile após alterar as variáveis.
+4. Entre com duas contas Google em navegadores diferentes. Teste importação na agenda pessoal, convite vinculado ao e-mail, leitura, edição, sincronização e remoção de acesso. Teste também a recusa de um convite já usado ou aberto pela conta errada.
+
+O proprietário gera um link de sete dias e o envia pelo canal que preferir. Um novo convite para o mesmo endereço substitui o anterior. Apenas o proprietário gerencia o acesso. Alterações são gravadas em uma transação por agenda com controle de versão. A agenda aberta recebe atualizações via Realtime e é conferida ao recuperar foco e periodicamente.

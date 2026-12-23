@@ -31,3 +31,13 @@ test("reabre uma escala 24×72 com o mesmo ciclo",()=>{
   saveRules(local,[selected]);
   assert.deepEqual(loadRules(local),[selected]);
 });
+
+test("salvar a escala preserva as folgas locais e vice-versa", async () => {
+  const {saveLeaves,loadLeaves}=await import("../lib/settings.ts");
+  const local=storage();
+  saveRules(local,[rule]);
+  saveLeaves(local,[rule.date]);
+  assert.deepEqual(loadRules(local),[rule]);
+  saveRules(local,[{...rule,after:60}]);
+  assert.deepEqual(loadLeaves(local),[rule.date]);
+});

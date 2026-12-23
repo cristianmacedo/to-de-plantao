@@ -1,4 +1,4 @@
-import { Agenda, Rule, Shift } from "./calendar.types";
+import type { Agenda, Rule, Shift } from "./calendar.types";
 
 // Civil minutes in the agenda's São Paulo wall clock. Device timezone never enters interval math.
 const DAY = 1440;

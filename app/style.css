@@ -818,3 +818,14 @@ dialog::backdrop {
     font-size: 11px;
   }
 }
+
+.account-note {max-width:1200px;margin:16px auto 0;padding-inline:5vw;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.account-note select{width:auto;max-width:100%}
+.account-note>div,.account-note p{flex-basis:100%;line-height:2}
+.profile{position:relative;max-width:48%;z-index:3}
+.profile summary{display:flex;align-items:center;gap:8px;cursor:pointer;overflow-wrap:anywhere;font-size:14px}
+.profile img{border-radius:50%}
+.profile>div{position:absolute;right:0;top:100%;padding:16px;background:white;border:1px solid var(--line);border-radius:12px;width:max-content;max-width:85vw;overflow-wrap:anywhere}
+.profile button,.auth-action,.access input,.access select{margin-top:12px}
+.access{overflow-wrap:anywhere}
+dialog .dialoghead h2{font-size:26px;margin:6px 0 12px}

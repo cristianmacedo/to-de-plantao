@@ -1,6 +1,7 @@
+import {empty} from "../lib/calendar.types.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {dailyRoutine,freeWindows,minute,empty} from "../lib/calendar.ts";
+import {dailyRoutine,freeWindows,minute} from "../lib/calendar.ts";
 
 const db = {...empty, rules:[{date:"2026-11-30",start:"19:00",end:"07:00",before:120,after:120}]};
 test("a rotina separa plantão do mês anterior, descanso e compromisso",()=>{

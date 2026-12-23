@@ -1,4 +1,4 @@
-import { Rule } from "./calendar.types";
+import type { Rule } from "./calendar.types";
 
 const key = "todeplantao.escala.v1";
 const legacyKey = "todeplantao.agenda.v1";
@@ -59,31 +59,33 @@ export function readLeaves(raw: string | null): string[] {
     return [];
   }
   if (!Array.isArray(data?.leaves)) return [];
-  return data.leaves;
+  return [
+    ...new Set<string>(
+      data.leaves.filter((v: unknown) => typeof v === "string"),
+    ),
+  ];
 }
 
 export function saveRules(storage: Storage, rules: Rule[]) {
-  const current = JSON.parse(storage.getItem(key));
-  const future = { ...current, rules };
-  storage.setItem(key, JSON.stringify(future));
+  storage.setItem(key, JSON.stringify({ rules, leaves: loadLeaves(storage) }));
 }
 
 export function saveLeaves(storage: Storage, leaves: string[]) {
-  const current = JSON.parse(storage.getItem(key));
-  const future = { ...current, leaves };
-  storage.setItem(key, JSON.stringify(future));
+  storage.setItem(key, JSON.stringify({ rules: loadRules(storage), leaves }));
 }
 
 export function loadRules(storage: Storage): Rule[] {
   const current = storage.getItem(key);
-  const rules = readRules(current);
-  if (current === null && rules.length) saveRules(storage, rules);
+  if (current !== null) return readRules(current);
+  const legacy = storage.getItem(legacyKey);
+  const rules = readRules(legacy);
+  if (legacy !== null) {
+    if (rules.length) storage.setItem(key, JSON.stringify({ rules }));
+    storage.removeItem(legacyKey);
+  }
   return rules;
 }
 
 export function loadLeaves(storage: Storage): string[] {
-  const current = storage.getItem(key);
-  const leaves = readLeaves(current);
-  if (current === null && leaves.length) saveLeaves(storage, leaves);
-  return leaves;
+  return readLeaves(storage.getItem(key));
 }

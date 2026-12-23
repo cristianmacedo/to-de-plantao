@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { Availability, Routine } from "./availability";
-import { loadLeaves, loadRules, saveLeaves, saveRules } from "../lib/settings";
+import { Accounts, type Source } from "./accounts";
 import {
   CalendarDays,
   Sun,
@@ -34,7 +34,6 @@ import {
 } from "../lib/calendar";
 
 import {
-  empty,
   type Agenda,
   type Event as CalEvent,
   type Shift,
@@ -100,17 +99,13 @@ function monthDay(db: Agenda, day: string, turns: Shift[]) {
 }
 export default function Page() {
   return (
-    <>
-      <header>
-        <div className="bar">
-          <Brand />
-        </div>
-      </header>
-      <Planner />
-    </>
+    <Accounts brand={<Brand />}>{(source) => <Planner {...source} />}</Accounts>
   );
 }
-function Planner() {
+function Planner({ snapshot, guest, save: commit }: Source) {
+  const db = snapshot.agenda;
+  const writable = snapshot.role !== "reader";
+  const editorVersion = useRef(snapshot.revision);
   const [now, setNow] = useState(0);
   useEffect(() => {
     const update = () => {
@@ -126,48 +121,23 @@ function Planner() {
     const timer = setInterval(update, 30000);
     return () => clearInterval(timer);
   }, []);
-  const [db, setDb] = useState<Agenda | null>(null);
+
   const [err, error] = useState("");
 
   const [day, select] = useState(today),
     [form, open] = useState<"" | "event" | "rule" | "shift">(""),
     [editing, edit] = useState<CalEvent>(),
     [selectedShift, pick] = useState<Shift>();
-  useEffect(() => {
-    try {
-      setDb({
-        ...empty,
-        rules: loadRules(localStorage),
-        leaves: loadLeaves(localStorage),
-      });
-    } catch {
-      setDb(empty);
-      error(
-        "O armazenamento local está indisponível. Você pode usar a escala nesta aba.",
-      );
-    }
-  }, []);
   async function save(next: Agenda) {
+    if (!writable) return;
     error("");
-    if (form === "rule") {
-      try {
-        saveRules(localStorage, next.rules);
-      } catch {
-        error(
-          "A escala vale nesta aba. O navegador não conseguiu guardar as configurações.",
-        );
-      }
+    try {
+      await commit(next, form ? editorVersion.current : snapshot.revision);
+      open("");
+    } catch (e) {
+      error((e as Error).message);
     }
-    saveLeaves(localStorage, next.leaves);
-    setDb(next);
-    open("");
   }
-  if (!db)
-    return (
-      <main className="wrap">
-        <p>Carregando calendário…</p>
-      </main>
-    );
   const dates = monthGrid(day),
     turns = shifts(db, addDays(dates[0], -1), dates.at(-1)!),
     a = minute(day),
@@ -191,6 +161,7 @@ function Planner() {
   }
   const launch = (f: typeof form) => {
     error("");
+    editorVersion.current = snapshot.revision;
     edit(undefined);
     pick(undefined);
     open(f);
@@ -205,26 +176,32 @@ function Planner() {
           <h1>
             Nosso calendário<span>.</span>
           </h1>
-          <p>
-            Só a escala fica salva neste navegador. Ao recarregar, compromissos,
-            folgas e trocas são descartados.
-          </p>
+          {guest ? (
+            <p>
+              Escala e folgas ficam neste navegador. Compromissos e trocas duram
+              até recarregar.
+            </p>
+          ) : !writable ? (
+            <p>Somente leitura</p>
+          ) : null}
         </div>
-        <div className="actions">
-          <button onClick={() => launch("rule")}>
-            <SlidersHorizontal size={16} /> Escala
-          </button>
-          <button
-            className="primary"
-            disabled={!db.rules.length}
-            onClick={() => launch("event")}
-          >
-            <Plus size={17} /> Compromisso
-          </button>
-        </div>
+        {writable && (
+          <div className="actions">
+            <button onClick={() => launch("rule")}>
+              <SlidersHorizontal size={16} /> Escala
+            </button>
+            <button
+              className="primary"
+              disabled={!db.rules.length}
+              onClick={() => launch("event")}
+            >
+              <Plus size={17} /> Compromisso
+            </button>
+          </div>
+        )}
       </div>
       {err && !form && <p role="alert">{err}</p>}
-      {!db.rules.length && (
+      {!db.rules.length && writable && (
         <section className="setup card">
           <Moon />
           <div>
@@ -332,15 +309,17 @@ function Planner() {
                 {db.leaves.includes(s.key) ? "Folga" : "Plantão"}
               </b>
               <p>{labelDate(s)}</p>
-              <button
-                onClick={() => {
-                  launch("shift");
-                  pick(s);
-                }}
-              >
-                Ajustar plantão
-              </button>
-              {s.date === day && (
+              {writable && (
+                <button
+                  onClick={() => {
+                    launch("shift");
+                    pick(s);
+                  }}
+                >
+                  Ajustar plantão
+                </button>
+              )}
+              {writable && s.date === day && (
                 <button onClick={() => toggleLeave(s)}>
                   {db.leaves.includes(s.key)
                     ? "Desmarcar folga"
@@ -349,7 +328,7 @@ function Planner() {
               )}
             </div>
           ))}
-          {db.rules.length > 0 && (
+          {writable && db.rules.length > 0 && (
             <button className="link" onClick={() => launch("shift")}>
               <Plus size={15} /> Plantão extra
             </button>
@@ -358,19 +337,28 @@ function Planner() {
             <NotebookPen size={16} /> Compromissos
           </h3>
           {!events.length && <p>Nenhum compromisso neste dia.</p>}
-          {events.map((e) => (
-            <button
-              className="eventrow"
-              key={e.id}
-              onClick={() => {
-                launch("event");
-                edit(e);
-              }}
-            >
-              {e.title}
-              <ChevronRight size={15} />
-            </button>
-          ))}
+          {events.map((e) =>
+            !writable ? (
+              <p key={e.id}>
+                {e.title} ·{" "}
+                {e.allDay
+                  ? "Dia inteiro"
+                  : e.start.replace("T", " ") + " – " + e.end.replace("T", " ")}
+              </p>
+            ) : (
+              <button
+                className="eventrow"
+                key={e.id}
+                onClick={() => {
+                  launch("event");
+                  edit(e);
+                }}
+              >
+                {e.title}
+                <ChevronRight size={15} />
+              </button>
+            ),
+          )}
         </aside>
       </div>
       {form && (

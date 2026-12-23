@@ -1,6 +1,7 @@
+import {empty} from "../lib/calendar.types.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { empty, shifts, evaluate } from "../lib/calendar.ts";
+import { shifts, evaluate } from "../lib/calendar.ts";
 const db = {
   ...empty,
   rules: [
